@@ -1,13 +1,25 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "hermes-rfp-control",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-11-01",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/internal/*", "/health"]
+  },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "hermes-rfp-db",
-      "database_id": "3c647e42-383a-4e85-874e-8c2b57ea9c30"
+      "database_id": "3c647e42-383a-4e85-874e-8c2b57ea9c30",
+      "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "vars": {
+    "GH_OWNER": "Risad212",
+    "GH_REPO": "hermes-rfp-agent",
+    "GH_WORKFLOW_FILE": "hermes-runner.yml",
+    "GH_REF": "main"
+  }
 }

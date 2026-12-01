@@ -1,13 +1,21 @@
-# Cloudflare Worker setup
+# Cloudflare Worker
 
-This is an initial scaffold, not a complete bot backend. The `/health` endpoint and Discord signature verification/PING plus `/on`, `/off`, `/status` handlers are provided. Slash-command registration, task dispatch, result ingestion, report generation, and robust authorization/rate limiting still need implementation and testing before production use.
+This directory deploys the Hermes private web chat, its API, and the static dashboard.
 
-## Deploy
-1. Create a D1 database named `hermes-rfp-db`.
-2. Run `schema.sql` in the D1 console.
-3. Replace `REPLACE_WITH_D1_DATABASE_ID` in `wrangler.jsonc`.
-4. Run `npm install` and `npm run deploy` from this directory, or configure Cloudflare Git deployment with this as the root.
-5. Configure Worker secrets: `DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID`, `DISCORD_BOT_TOKEN`, `DISCORD_ALLOWED_USER_ID`, `INTERNAL_TOKEN`.
-6. Set Discord Interactions Endpoint URL to `https://YOUR-WORKER/discord/interactions`.
+- Main entry: `src/index.js`
+- Static UI: `public/`
+- D1 binding: `DB` → `hermes-rfp-db`
+- D1 migrations: `migrations/`
 
-Do not expose the Worker or enable research until command registration and remaining endpoints are implemented and tested.
+Local commands:
+
+```bash
+npm install
+npm run dev
+npm run db:migrate:remote
+npm run deploy
+```
+
+Required Cloudflare Worker Secrets: `ADMIN_PASSWORD`, `SESSION_SECRET`, `INTERNAL_TOKEN`. Optional: `GH_ACTIONS_TOKEN`.
+
+The old Discord interaction endpoint is no longer used. The browser dashboard is the control interface.

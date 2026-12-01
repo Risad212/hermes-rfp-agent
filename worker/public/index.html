@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Hermes RFP Agent</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="login-screen" class="login-screen hidden">
+    <form id="login-form" class="login-card">
+      <div class="brand-mark">H</div>
+      <p class="eyebrow">PRIVATE RESEARCH WORKSPACE</p>
+      <h1>Welcome back</h1>
+      <p class="muted">Sign in to your Hermes RFP Agent dashboard.</p>
+      <label for="password">Dashboard password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="512" placeholder="Enter your password">
+      <button class="primary-button full-width" type="submit">Sign in <span aria-hidden="true">→</span></button>
+      <p id="login-error" class="form-error" role="alert"></p>
+      <p class="login-footnote">Access is restricted to the workspace owner.</p>
+    </form>
+  </div>
+
+  <div id="app" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark small">H</div>
+        <div><strong>Hermes</strong><span>RFP Research Agent</span></div>
+      </div>
+      <button id="new-chat" class="new-chat-button"><span>＋</span> New research</button>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-view="chat"><span>◫</span> Chat</button>
+        <button class="nav-item" data-view="tasks"><span>▤</span> Task history</button>
+        <button class="nav-item" data-view="research"><span>◎</span> Research records</button>
+      </nav>
+      <div class="sidebar-label conversation-label">RECENT CONVERSATIONS</div>
+      <div id="conversation-list" class="conversation-list"></div>
+      <div class="sidebar-bottom">
+        <div class="owner-card"><div class="owner-avatar">R</div><div><strong>Workspace owner</strong><span>Private access</span></div></div>
+        <button id="logout-button" class="logout-button">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="topbar-title"><span class="mobile-brand">H</span><div><strong id="view-title">Research chat</strong><span id="view-subtitle">Your private RFP research workspace</span></div></div>
+        <div class="topbar-actions">
+          <div id="agent-status" class="status-pill off"><span class="status-dot"></span><span id="agent-status-text">Agent OFF</span></div>
+          <button id="toggle-agent" class="toggle-button">Turn agent ON</button>
+        </div>
+      </header>
+
+      <section id="chat-view" class="view chat-view">
+        <div id="messages" class="messages"></div>
+        <template id="welcome-template">
+          <div id="welcome-state" class="welcome-state">
+            <div class="welcome-icon">✳</div>
+            <p class="eyebrow">HERMES RESEARCH ASSISTANT</p>
+            <h1>What should we<br><span>research today?</span></h1>
+            <p class="welcome-copy">Ask me to find awarded website RFPs, verify winning agencies, research decision-makers, or prepare a source-backed report.</p>
+            <div class="suggestion-grid">
+              <button class="suggestion" data-prompt="Find recently awarded US government website redesign RFPs and verify each winner from buyer-side official evidence."><span>↗</span><strong>Find awarded RFPs</strong><small>Look for confirmed website project awards</small></button>
+              <button class="suggestion" data-prompt="Research agencies from verified website RFP awards that have WordPress delivery capability and may need external delivery support."><span>⌕</span><strong>Research agencies</strong><small>Review WordPress and partner-fit evidence</small></button>
+              <button class="suggestion" data-prompt="For the selected agency, identify its current founder or CEO using public sources and find only published business contact channels."><span>◎</span><strong>Verify decision-makers</strong><small>Use public, verifiable information</small></button>
+              <button class="suggestion" data-prompt="Prepare a concise source-backed RFP research report with evidence grades, dates, URLs, uncertainties, and next steps."><span>▤</span><strong>Prepare a report</strong><small>Keep evidence and caveats visible</small></button>
+            </div>
+          </div>
+        </template>
+        <div class="composer-wrap">
+          <form id="composer" class="composer">
+            <textarea id="message-input" rows="1" maxlength="8000" placeholder="Message Hermes about an RFP, agency, or research task…" aria-label="Message Hermes"></textarea>
+            <div class="composer-footer"><span>Research only · No automatic email sending</span><button id="send-button" type="submit" class="send-button" aria-label="Send message">↑</button></div>
+          </form>
+          <p class="composer-note">Agent runs on scheduled or on-demand cloud workers. It is not a continuously running 24/7 process.</p>
+        </div>
+      </section>
+
+      <section id="tasks-view" class="view data-view hidden"><div class="section-heading"><div><p class="eyebrow">EXECUTION</p><h1>Task history</h1><p class="muted">Research requests waiting for or returned by Hermes.</p></div><button id="refresh-tasks" class="secondary-button">Refresh</button></div><div id="tasks-table" class="data-list"></div></section>
+      <section id="research-view" class="view data-view hidden"><div class="section-heading"><div><p class="eyebrow">EVIDENCE REGISTER</p><h1>Research records</h1><p class="muted">Structured records already saved in your D1 database.</p></div><button id="refresh-research" class="secondary-button">Refresh</button></div><div id="research-table" class="data-list"></div></section>
+
+      <div id="toast" class="toast" role="status"></div>
+    </main>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
