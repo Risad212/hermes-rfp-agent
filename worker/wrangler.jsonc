@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "hermes-rfp-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+      "database_id": "3c647e42-383a-4e85-874e-8c2b57ea9c30"
     }
   ]
 }
