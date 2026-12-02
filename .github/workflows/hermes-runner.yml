@@ -1,0 +1,149 @@
+name: Hermes research runner
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: hermes-rfp-research-runner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      WORKER_URL: ${{ secrets.WORKER_URL }}
+      WORKER_INTERNAL_TOKEN: ${{ secrets.WORKER_INTERNAL_TOKEN }}
+      HERMES_PROVIDER: ${{ vars.HERMES_PROVIDER }}
+      HERMES_MODEL: ${{ vars.HERMES_MODEL }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+
+    steps:
+      - name: Check required configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$WORKER_URL" || -z "$WORKER_INTERNAL_TOKEN" ]]; then
+            echo "WORKER_URL and WORKER_INTERNAL_TOKEN GitHub secrets are required."
+            exit 1
+          fi
+          if [[ -z "$HERMES_PROVIDER" || -z "$HERMES_MODEL" ]]; then
+            echo "Set HERMES_PROVIDER and HERMES_MODEL in repository Actions Variables."
+            exit 1
+          fi
+
+      - name: Install Hermes Agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          command -v hermes
+          hermes --version
+
+      - name: Claim one queued task
+        id: claim
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error \
+            -X POST "$WORKER_URL/internal/claim" \
+            -H "Authorization: Bearer $WORKER_INTERNAL_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}' > "$RUNNER_TEMP/claim.json"
+          if jq -e '.task != null' "$RUNNER_TEMP/claim.json" >/dev/null; then
+            echo "has_task=true" >> "$GITHUB_OUTPUT"
+            echo "task_id=$(jq -r '.task.id' "$RUNNER_TEMP/claim.json")" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_task=false" >> "$GITHUB_OUTPUT"
+            echo "No queued task or agent is OFF."
+          fi
+
+      - name: Build research prompt
+        if: steps.claim.outputs.has_task == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          data = json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'claim.json'), encoding='utf-8'))
+          task = data['task']
+          system = open('prompts/rfp-research.md', encoding='utf-8').read()
+          history = task.get('messages') or []
+          lines = []
+          for item in history[-10:]:
+              role = 'User' if item.get('role') == 'user' else 'Hermes'
+              lines.append(f"{role}: {item.get('content', '')}")
+          prompt = (
+              system + "\n\n--- CONVERSATION CONTEXT ---\n" +
+              ('\n\n'.join(lines) if lines else '(No previous messages)') +
+              "\n\n--- CURRENT RESEARCH REQUEST ---\n" + task['request'] +
+              "\n\nReturn a clear, source-linked report. Do not fabricate facts or claim an award without buyer-side evidence."
+          )
+          path = os.path.join(os.environ['RUNNER_TEMP'], 'hermes-prompt.md')
+          with open(path, 'w', encoding='utf-8') as handle:
+              handle.write(prompt)
+          PY
+
+      - name: Run Hermes once
+        if: steps.claim.outputs.has_task == 'true'
+        id: run_hermes
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          hermes chat \
+            --provider "$HERMES_PROVIDER" \
+            --model "$HERMES_MODEL" \
+            --toolsets web,skills \
+            --query-file "$RUNNER_TEMP/hermes-prompt.md" \
+            --oneshot \
+            --quiet \
+            > "$RUNNER_TEMP/hermes-result.txt" 2> "$RUNNER_TEMP/hermes-stderr.txt"
+          test -s "$RUNNER_TEMP/hermes-result.txt"
+
+      - name: Return result to dashboard
+        if: always() && steps.claim.outputs.has_task == 'true'
+        shell: bash
+        env:
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
+          HERMES_OUTCOME: ${{ steps.run_hermes.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          result_path = os.path.join(os.environ['RUNNER_TEMP'], 'hermes-result.txt')
+          error_path = os.path.join(os.environ['RUNNER_TEMP'], 'hermes-stderr.txt')
+          outcome = os.environ.get('HERMES_OUTCOME', 'failure')
+          try:
+              result = open(result_path, encoding='utf-8').read().strip()
+          except FileNotFoundError:
+              result = ''
+          try:
+              error = open(error_path, encoding='utf-8').read()[-1800:]
+          except FileNotFoundError:
+              error = 'Hermes process did not produce an output file.'
+          failed = outcome != 'success' or not result
+          payload = {
+              'task_id': os.environ['TASK_ID'],
+              'status': 'failed' if failed else 'completed',
+              'result': '' if failed else result,
+              'error': error if failed else ''
+          }
+          with open(os.path.join(os.environ['RUNNER_TEMP'], 'complete.json'), 'w', encoding='utf-8') as handle:
+              json.dump(payload, handle)
+          PY
+          curl --fail-with-body --silent --show-error \
+            -X POST "$WORKER_URL/internal/complete" \
+            -H "Authorization: Bearer $WORKER_INTERNAL_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary "@$RUNNER_TEMP/complete.json"
