@@ -1,0 +1,95 @@
+name: Daily agency research
+
+# Research only: this workflow discovers and verifies public agency information and posts it to the
+# private dashboard API. It never drafts or sends email and never contacts companies.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"    # daily run (02:00 UTC); honours the dashboard's Agent ON/OFF switch
+    - cron: "30 * * * *"   # hourly pick-up of runs queued from the dashboard ("Run research now")
+  workflow_dispatch:
+
+concurrency:
+  group: agency-research-runner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      WORKER_URL: ${{ secrets.WORKER_URL }}
+      WORKER_INTERNAL_TOKEN: ${{ secrets.WORKER_INTERNAL_TOKEN }}
+      HERMES_PROVIDER: ${{ vars.HERMES_PROVIDER }}
+      HERMES_MODEL: ${{ vars.HERMES_MODEL }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required configuration
+        run: |
+          set -euo pipefail
+          [[ -n "$WORKER_URL" && -n "$WORKER_INTERNAL_TOKEN" ]] || { echo "WORKER_URL and WORKER_INTERNAL_TOKEN secrets are required."; exit 1; }
+
+      - name: Claim a research run
+        id: claim
+        run: |
+          set -euo pipefail
+          # Only the daily cron (and manual dispatch) may create today's scheduled run; the hourly cron only picks up queued runs.
+          MODE=poll
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" || "${{ github.event.schedule }}" == "0 2 * * *" ]]; then MODE=scheduled; fi
+          python3 scripts/research_runner.py claim --mode "$MODE"
+
+      - name: Check Hermes configuration
+        if: steps.claim.outputs.has_run == 'true'
+        run: |
+          if [[ -z "$HERMES_PROVIDER" || -z "$HERMES_MODEL" ]]; then
+            echo "Set HERMES_PROVIDER and HERMES_MODEL in repository Actions Variables."
+            python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          import research_runner as r
+          run_id = json.load(open(r.RUN_JSON))["run"]["id"]
+          r.api(f"/internal/runs/{run_id}/finish", {"status": "failed", "error": "HERMES_PROVIDER / HERMES_MODEL are not configured"})
+          PY
+            exit 1
+          fi
+
+      - name: Install Hermes Agent
+        if: steps.claim.outputs.has_run == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          hermes --version
+
+      - name: Build research prompt
+        if: steps.claim.outputs.has_run == 'true'
+        run: python3 scripts/research_runner.py prompt
+
+      - name: Run Hermes research
+        if: steps.claim.outputs.has_run == 'true'
+        id: hermes
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          hermes chat \
+            --provider "$HERMES_PROVIDER" --model "$HERMES_MODEL" \
+            --toolsets web,skills \
+            --query-file "$RUNNER_TEMP/hermes-prompt.md" \
+            --oneshot --quiet \
+            > "$RUNNER_TEMP/hermes-result.txt" 2> "$RUNNER_TEMP/hermes-stderr.txt"
+          test -s "$RUNNER_TEMP/hermes-result.txt"
+
+      - name: Submit results (always releases the run lock)
+        if: always() && steps.claim.outputs.has_run == 'true'
+        run: python3 scripts/research_runner.py submit --outcome "${{ steps.hermes.outcome }}"

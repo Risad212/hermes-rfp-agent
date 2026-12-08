@@ -1,6 +1,8 @@
 name: Hermes research runner
 
 on:
+  schedule:
+    - cron: "7 * * * *"   # hourly pick-up of queued chat tasks
   workflow_dispatch:
 
 concurrency:
@@ -42,16 +44,6 @@ jobs:
             exit 1
           fi
 
-      - name: Install Hermes Agent
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          command -v hermes
-          hermes --version
-
       - name: Claim one queued task
         id: claim
         shell: bash
@@ -69,6 +61,17 @@ jobs:
             echo "has_task=false" >> "$GITHUB_OUTPUT"
             echo "No queued task or agent is OFF."
           fi
+
+      - name: Install Hermes Agent
+        if: steps.claim.outputs.has_task == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          command -v hermes
+          hermes --version
 
       - name: Build research prompt
         if: steps.claim.outputs.has_task == 'true'

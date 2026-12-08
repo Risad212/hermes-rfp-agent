@@ -1,0 +1,18 @@
+# Dependencies and build output - never commit these (workerd alone is >100 MB)
+node_modules/
+.wrangler/
+dist/
+
+# Local secrets and environment files
+.env
+.env.*
+.dev.vars
+
+# macOS / editor junk
+.DS_Store
+*.log
+.vscode/
+.idea/
+
+# Local backups made by scripts/push-to-github.sh
+backups/
