@@ -2,7 +2,7 @@
 
 ## Objective
 
-Identify international digital agencies/web-development companies that have won public-sector, university, nonprofit, or corporate website-development RFPs/tenders and may need external WordPress delivery capacity.
+Identify digital agencies/web-development companies (USA first) that are realistic partners for an independent WordPress & Elementor developer. RFP awards are a separate qualification dimension. See `daily-agency-research.md` and `src/lib/scoring.js` for the live rules.
 
 ## Required workflow
 
@@ -13,7 +13,7 @@ Identify international digital agencies/web-development companies that have won 
 5. Research agency services, portfolio, public-sector work, team, and public evidence of partner/subcontracting model.
 6. Identify a current Founder/Co-Founder/Owner/CEO/President/Managing Partner using public sources; include a public LinkedIn URL only when verified.
 7. Capture published business contact channels; never guess personal email formats.
-8. Prepare a personalized outreach draft. Never send it automatically.
+8. Stop at research. No outreach drafts, messages or contact are produced by this system.
 
 ## Evidence levels
 
@@ -30,6 +30,13 @@ Identify international digital agencies/web-development companies that have won 
 - Do not fabricate owner names, emails, award amounts, project dates, or WordPress scope.
 - Do not claim subcontracting/outsourcing capability without evidence.
 
+## Qualification dimensions
+
+1. Partnership Fit (score /100: WordPress 35, Elementor 15, WooCommerce 10, technical relevance 20, size/delivery 10, collaboration 10). High >=70, Medium >=45, Low >=20; no verified WordPress or 500+ staff = Disqualified.
+2. RFP Qualification (best validated classification).
+3. Collaboration Evidence.
+4. Contact Verification (decision maker + email status).
+
 ## Suggested record fields
 
-Agency/legal entity, project title, buyer, procurement ID, country, project value, award date, announcement date, evidence level, buyer award URL, procurement URL, WP scope evidence, agency WP capability evidence, partner/subcontracting evidence, decision maker, LinkedIn URL, published business email, contact URL, outreach history, fit score, caveats, last verified date.
+Agency/legal entity, project title, buyer, procurement ID, country, project value, award date, announcement date, evidence level, buyer award URL, procurement URL, WP scope evidence, agency WP capability evidence, partner/subcontracting evidence, decision maker, LinkedIn URL, published business email, contact URL, fit score, caveats, last verified date.

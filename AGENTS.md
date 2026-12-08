@@ -1,32 +1,28 @@
 # Agent Instructions
 
-This repository builds a private web control panel for Hermes Agent to conduct RFP-based digital-agency research.
+This repository is a private **Agency Lead Research & Verification System** (research only) for an independent WordPress & Elementor developer. Cloudflare Worker + D1 control plane, GitHub Actions runner calling Hermes Agent, vanilla-JS dashboard.
 
 ## Product intent
 
-- Single-owner web chat control interface; no Discord or Slack integration.
-- Cloudflare Worker + D1 control plane, GitHub Actions scheduled/on-demand Hermes runner.
-- User is an independent WordPress developer in Bangladesh seeking agencies with verified website-development RFP wins and possible external WordPress delivery collaboration.
-- No automatic email sending.
+- Discover, research, qualify, verify and track digital agencies (USA first) that could realistically collaborate with the developer.
+- RFP research is one separate qualification dimension, not the whole product.
+- **Research only.** No email drafting/sending, no mailbox connection, no outreach, no follow-ups, no LinkedIn messaging, no contacting companies. Do not add such features.
 
 ## Research standards
 
-- Confirm winners only from buyer-side award notices, signed contracts, board/committee minutes, official procurement portals, or official spending databases.
-- Evidence levels: A = original buyer award/contract; A- = procurement platform identifies awardee but original buyer notice not retrieved; Pending/Needs Manual Review; Excluded.
-- Never infer a winner from an open RFP, proposal submission, portfolio, client logo, press claim, or project launch.
-- Separate project-specific WordPress scope from general agency WordPress capability.
-- Do not infer Elementor scope or require Elementor verification.
-- Do not guess owners, LinkedIn URLs, personal emails, contract amounts, dates, or award scope.
-- Record canonical source URLs, publication/event dates, verification caveats, and research status.
-- Amendments, renewals, and sole-source follow-ons are not new competitive wins.
-- Do not scrape LinkedIn, bypass login walls, or circumvent access controls.
+- Every capability, person, email, project, RFP and collaboration claim needs a source URL. The Worker (`src/lib/validate.js`) downgrades or drops unsourced claims; do not bypass it.
+- Four separate dimensions: Partnership Fit, RFP Qualification, Collaboration Evidence, Contact Verification.
+- RFP "Confirmed Winner/Contract Award" only with buyer-side evidence (buyer notice, official procurement portal, signed contract, board minutes, spending database). Case studies, testimonials, portfolios, directories and press releases are not proof. Amendments/renewals/sole-source follow-ons are not new wins.
+- Elementor/WooCommerce are Verified only with a source that states it.
+- Never guess emails, owners, LinkedIn URLs, contract values or dates. Never scrape LinkedIn or bypass logins.
+- Email verification = syntax + official-source + DNS MX only. Catch-all/Risky(mailbox)/Provider Verified require a real provider and are never set automatically. No test emails. No paid credits without explicit owner authorisation.
+- Do not assume an agency needs external developers.
 
 ## Technical standards
 
-- Keep secrets out of source control and browser JavaScript.
-- All browser API routes require a valid signed session except login and health.
-- All runner-only routes require `INTERNAL_TOKEN`.
-- Use parameterized D1 SQL; validate inputs and bound text sizes.
-- Escape or use `textContent` for all untrusted UI strings.
-- Preserve existing D1 tables and rows; migrations must be additive.
-- Keep task execution idempotent and serialize GitHub runner jobs.
+- Keep secrets out of source control and browser JavaScript. Browser API routes need a signed session (except login/health); `/internal/*` needs `INTERNAL_TOKEN`.
+- Parameterised D1 SQL only; whitelist sort columns; bound text sizes; use `textContent` in the UI.
+- Migrations are additive and idempotent. Never delete data. Seeded suppression entries are permanent.
+- Agent proposes, Worker disposes: discovery/enrichment (Hermes) -> validate -> dedupe -> verify -> score -> atomic persist (Worker).
+- One active run at a time (`research_runs.active_flag`); scheduled runs idempotent per UTC day; max 5 new leads per run.
+- Run `npm test` in `worker/` and `scripts/validate-project.sh` before committing.

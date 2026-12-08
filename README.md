@@ -1,159 +1,81 @@
-# Hermes RFP Agent — Private Web Chat
+# Agency Lead Research & Verification System
 
-A self-hosted-style, Cloudflare-hosted control panel for a scheduled Hermes Agent research runner.
+A private, **research-only** platform that discovers, researches, qualifies, verifies and tracks digital agencies (USA first) that could collaborate with an independent WordPress & Elementor developer. It keeps an evidence-backed lead database: every claim has a source URL, duplicates and previously researched agencies are blocked, and nothing is ever sent to anyone.
 
-> **Project status:** this is a deployable MVP scaffold, not a fully activated autonomous service. It provides the private web chat UI, single-owner password login, D1-backed conversations/tasks, a secured worker API, and GitHub Actions workflows. You must configure secrets, migrate D1, deploy the Worker, and configure an LLM provider before research can run.
+> **No email drafting, sending, mailbox connection, outreach, follow-ups or LinkedIn messaging exists in this project, by design.** `scripts/validate-project.sh` fails if email/mailbox code appears.
+
+Upgrade history and the original audit: [`project/upgrade-plan.md`](project/upgrade-plan.md).
 
 ## Architecture
 
-- **Web UI:** static HTML/CSS/JS served by Cloudflare Workers Static Assets.
-- **Control plane:** Cloudflare Worker (`worker/src/index.js`).
-- **Database:** Cloudflare D1. The migration is additive and preserves the existing `agent_state`, `tasks`, and `research_records` tables created in the earlier setup.
-- **Agent runner:** GitHub Actions installs the official Hermes Agent CLI and processes one queued task per run.
-- **No chat provider dependency:** no Discord or Slack integration is used. Access is through your own browser dashboard.
-- **No automatic email sending:** the agent may prepare outreach drafts, but this project does not send emails.
-
-## Repository layout
-
-```text
-.
-├── .github/workflows/
-│   ├── deploy-worker.yml
-│   └── hermes-runner.yml
-├── dashboard-notes/
-├── project/
-├── prompts/
-├── scripts/
-├── skills/
-└── worker/
-    ├── migrations/0001_initial.sql
-    ├── public/              # private dashboard assets served by Worker
-    ├── src/index.js         # API, session auth, D1 and internal runner endpoints
-    ├── package.json
-    └── wrangler.jsonc
-```
-
-## What works in this MVP
-
-- Login with one admin password stored as a Cloudflare secret.
-- Signed, HttpOnly, Secure, SameSite=Strict session cookie.
-- Create conversations and submit research tasks from the browser.
-- Pause/resume agent execution from the dashboard.
-- D1-backed chat history and task status.
-- Authenticated internal endpoints for the runner to claim and complete tasks.
-- Optional immediate GitHub Actions dispatch when a GitHub Actions token is configured; otherwise the scheduled runner checks the queue every 15 minutes.
-
-## What is not yet complete
-
-- No guaranteed 24/7 persistent process. GitHub Actions starts a temporary runner on schedule or manual dispatch, processes one task, then shuts down.
-- A model-provider API key and a model ID are required. Provider usage may cost money; free availability/limits are not guaranteed.
-- Research records are not yet automatically extracted into normalized rows. Research output is saved in the conversation and task result; structured record extraction is a follow-up milestone.
-- No multi-user accounts, team roles, file upload, or automatic email sending.
-- This has not been deployed to your Cloudflare account from this ZIP. You must apply the deployment steps below.
-
-## Quick setup
-
-Read **[README-BN.md](README-BN.md)** first for the beginner-friendly setup instructions.
-
-### 1. D1 migration
-
-The existing database is named `hermes-rfp-db` and its ID is already entered in `worker/wrangler.jsonc`:
-
-`3c647e42-383a-4e85-874e-8c2b57ea9c30`
-
-From the `worker/` directory:
-
-```bash
-npm install
-npx wrangler d1 migrations apply DB --remote
-```
-
-The migration uses `CREATE TABLE IF NOT EXISTS` for the earlier tables and adds the new conversations/messages/link/auth tables. It does not delete existing records.
-
-### 2. Cloudflare Worker secrets
-
-In Cloudflare Dashboard → Workers & Pages → `hermes-rfp-control` → Settings → Variables and Secrets, add these as **Secret** values:
-
-| Name | Required | Purpose |
-|---|---:|---|
-| `ADMIN_PASSWORD` | Yes | Password for the private web dashboard. Use a unique strong password. |
-| `SESSION_SECRET` | Yes | Random secret, minimum 32 characters, used to sign session cookies. |
-| `INTERNAL_TOKEN` | Yes | Shared secret between Worker and GitHub Actions runner. |
-| `GH_ACTIONS_TOKEN` | Optional | Fine-grained GitHub token with Actions: Read and write, for immediate workflow dispatch. |
-
-These should be **Variables** (not secrets):
-
-| Name | Value |
-|---|---|
-| `GH_OWNER` | `Risad212` |
-| `GH_REPO` | `hermes-rfp-agent` |
-| `GH_WORKFLOW_FILE` | `hermes-runner.yml` |
-| `GH_REF` | `main` |
-
-The D1 binding must be named `DB` and point to `hermes-rfp-db`. The existing binding should already be present.
-
-Generate random secrets on macOS/Linux with:
-
-```bash
-openssl rand -hex 32
-```
-
-Use three separate generated values for `SESSION_SECRET`, `INTERNAL_TOKEN`, and (optionally) an independent password manager-generated value for `ADMIN_PASSWORD`.
-
-### 3. GitHub repository secrets and variables
-
-In GitHub → repository → Settings → Secrets and variables → Actions:
-
-**Secrets**
-
-| Name | Value |
-|---|---|
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API token with permission to deploy this Worker and manage its D1 database. |
-| `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID. |
-| `WORKER_URL` | `https://hermes-rfp-control.mdresad704.workers.dev` |
-| `WORKER_INTERNAL_TOKEN` | The exact same value as Cloudflare's `INTERNAL_TOKEN`. |
-| `OPENROUTER_API_KEY` | API key for the chosen model provider (or configure another provider and adjust workflow env). |
-
-**Variables**
-
-| Name | Example | Notes |
+| Layer | Tech | Role |
 |---|---|---|
-| `HERMES_PROVIDER` | `openrouter` | Provider identifier supported by Hermes. |
-| `HERMES_MODEL` | Your chosen provider model ID | Must be valid for your provider/account. |
+| Dashboard | Static HTML/CSS/vanilla JS (`worker/public`) | Overview, lead table, filters, details drawer, runs/reports, suppression list, chat |
+| Control plane | Cloudflare Worker (`worker/src`) | Auth, API, validation, dedupe, email checks, scoring, persistence, run lock |
+| Database | Cloudflare D1 (SQLite) | Migrations `0001` (original) + `0002` (leads) - additive only |
+| Research agent | GitHub Actions + Hermes Agent CLI | Discovery/enrichment only; posts structured JSON to the Worker |
 
-The example runner passes `OPENROUTER_API_KEY` to Hermes. For another provider, add the appropriate provider secret to `hermes-runner.yml` and follow the current Hermes provider documentation.
+**Agent proposes, Worker disposes.** The model cannot write an unsupported claim into the database: `worker/src/lib/validate.js` downgrades or drops anything without a source (e.g. an RFP "win" backed only by a case study becomes *Unverified*; a guessed email is rejected).
 
-### 4. Deploy Worker from GitHub Actions
+```
+Daily/manual trigger -> claim run (DB lock) -> Hermes discovers + researches -> POST /internal/runs/:id/ingest
+   -> validate evidence -> duplicate + suppression check -> email checks (syntax/official/MX)
+   -> score -> keep top 5 -> atomic save -> report -> release lock
+```
 
-The workflow `.github/workflows/deploy-worker.yml` deploys the Worker and applies D1 migrations whenever relevant files are pushed to `main`. It requires the two Cloudflare GitHub secrets listed above.
+## Qualification (four separate dimensions)
 
-You can also deploy once manually from the GitHub Actions tab → **Deploy Cloudflare Worker** → **Run workflow**.
+1. **Partnership Fit** - score /100: WordPress 35, Elementor 15, WooCommerce 10, technical relevance 20, size/delivery 10, collaboration 10. High >= 70, Medium >= 45, Low >= 20. No *verified* WordPress or 500+ staff = Disqualified (not saved). Each score stores a written explanation.
+2. **RFP Qualification** - Confirmed Winner / Confirmed Contract Award only with buyer-side evidence (buyer notice, official procurement portal, signed contract, board minutes, spending database). Also Shortlisted, Submitted/Bid Participated, Listed Vendor, Unverified.
+3. **Collaboration Evidence** - Confirmed External Collaboration, Public Contractor Opportunity, Staff Augmentation Signal, Potential Capacity Need, No Public Evidence (source required).
+4. **Contact Verification** - decision maker with employment evidence + email status.
 
-### 5. Start using the dashboard
+An agency can be High Fit with no RFP evidence.
 
-Open the Worker URL:
+## Email verification (no mailbox is ever contacted)
 
-`https://hermes-rfp-control.mdresad704.workers.dev/`
+Statuses: Officially Published, Syntax Valid, Domain/MX Verified, Provider Verified, Catch-all, Risky, Invalid, Not Verified. Automatic checks: syntax, "published on the agency's own domain", and DNS MX via free DNS-over-HTTPS. Free-mail addresses are rejected. **Catch-all and Provider Verified need a real verification provider; none is wired in, so they are never set automatically** (no paid credits are spent). Full per-check history is stored.
 
-Log in using `ADMIN_PASSWORD`. Keep the agent **OFF** until the runner and provider are configured. Once configured, turn it ON and submit a small test task.
+## Duplicate detection & suppression
 
-## Manual runner test
+Checked on company name (case/legal-suffix/diacritic/ampersand-insensitive), domain, company LinkedIn, decision-maker LinkedIn and email, against agencies, contacts, legacy `research_records`, the suppression list and earlier disqualified leads. The 29 previously researched agencies are seeded as a **permanent** suppression list (cannot be deleted). You can add/import more or reject a lead (auto-suppresses it) from the dashboard.
 
-GitHub → Actions → **Hermes research runner** → **Run workflow**. The runner checks whether the agent is enabled and whether a queued task exists. It will exit without processing if the agent is OFF or the queue is empty.
+## Daily research
 
-## Safety
+- `.github/workflows/daily-research.yml`: daily 02:00 UTC run (honours the dashboard **Agent ON/OFF** switch) + hourly pick-up of runs queued by **Run research now**.
+- One active run at a time (database lock); scheduled runs idempotent per UTC day; stale runs auto-released after 90 min; failed runs can retry.
+- Max **5** new leads per run, best-scoring kept; fewer when evidence is thin. Each run produces a report (summary, leads with evidence links, rejected/duplicate list, unverified details, limitations, next opportunities).
 
-- Never commit API keys, tokens, `.env` files, cookies, or passwords.
-- Do not expose the internal token in the browser.
-- Use only public, lawful research sources. Respect website terms and robots restrictions.
-- Require original buyer-side award evidence for confirmed RFP winners. An open RFP or agency portfolio is not proof of an award.
-- Never guess contact emails, owners, award values, or project scope.
-- Do not automatically send outreach messages.
+## Setup
 
-## References
+```bash
+cd worker && npm install
+npm test                                         # 44 tests
+npx wrangler d1 migrations apply DB --remote     # applies 0002 on top of your existing data (nothing deleted)
+npx wrangler deploy
+```
+Or run **Actions -> Deploy Cloudflare Worker** (manual). Deploy is `workflow_dispatch` only.
 
-- Hermes Agent CLI: https://github.com/NousResearch/hermes-agent
-- Hermes CLI command reference: https://hermes-agent.nousresearch.com/docs/reference/cli-commands
-- Cloudflare Workers Static Assets: https://developers.cloudflare.com/workers/static-assets/
-- Cloudflare D1 migrations: https://developers.cloudflare.com/d1/reference/migrations/
-- GitHub Actions: https://docs.github.com/actions
+**Worker secrets:** `ADMIN_PASSWORD`, `SESSION_SECRET` (>=32 chars), `INTERNAL_TOKEN`; optional `GH_ACTIONS_TOKEN` (instant "Run research now").
+**Worker vars** (in `wrangler.jsonc`): `GH_OWNER`, `GH_REPO`, `GH_WORKFLOW_FILE`, `GH_RESEARCH_WORKFLOW_FILE`, `GH_REF`, `TARGET_COUNTRIES` (default `United States`; empty = all markets).
+**GitHub secrets:** `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `WORKER_URL`, `WORKER_INTERNAL_TOKEN` (= `INTERNAL_TOKEN`), model key (`OPENROUTER_API_KEY` or other). **Variables:** `HERMES_PROVIDER`, `HERMES_MODEL`. Optional search keys: `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`.
+
+Then open the Worker URL, sign in, turn the agent **ON** (daily runs) or press **Run research now**. See `README-BN.md` for the Bengali walkthrough.
+
+## Integrations requiring your authentication
+
+Cloudflare (API token + account ID), GitHub (Actions secrets; optional fine-grained dispatch token), an LLM provider key for Hermes, optional search API keys. Nothing else - no email, LinkedIn or paid enrichment accounts.
+
+## Tests
+
+`cd worker && npm test` covers scoring, duplicate/suppression detection, email verification states, evidence validation, run locking/scheduling idempotency, ingest atomicity, daily cap, API auth, CSV export and the complete run lifecycle on an in-memory SQLite D1 shim. `scripts/validate-project.sh` also runs the runner-script tests and the research-only guard. Execution logs: `research_runs`, `run_candidates` (every candidate and its outcome), `audit_log`.
+
+## Known limitations
+
+- **Not yet run against live Cloudflare/GitHub/Hermes.** Everything was verified locally (44 automated tests + a headless-browser pass of the dashboard). The Hermes CLI flags (`--query-file`, `--oneshot`, `--toolsets`) carry over from the original workflow and were not re-verified against the current CLI; first live run should be a manual dispatch.
+- Research quality depends on the model/search provider you configure. The system rejects unsupported claims but cannot make a weak model find good agencies; expect fewer than 5 leads on some days.
+- Email checks stop at DNS MX. Catch-all/mailbox-level verification needs a provider you authorise.
+- GitHub scheduled workflows can be delayed or disabled on inactive repos; use manual dispatch as recovery. Not a 24/7 process.
+- Single owner login; no roles. LinkedIn is never scraped (only public URLs supplied with evidence are stored).
+- Size is rarely published reliably; unknown size scores neutrally.
+- Legacy RFP chat and `research_records` remain for backward compatibility (read-only for dedupe).

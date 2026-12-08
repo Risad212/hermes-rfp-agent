@@ -20,6 +20,8 @@
     "GH_OWNER": "Risad212",
     "GH_REPO": "hermes-rfp-agent",
     "GH_WORKFLOW_FILE": "hermes-runner.yml",
-    "GH_REF": "main"
+    "GH_REF": "main",
+    "GH_RESEARCH_WORKFLOW_FILE": "daily-research.yml",
+    "TARGET_COUNTRIES": "United States"
   }
 }

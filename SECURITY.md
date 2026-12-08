@@ -14,7 +14,7 @@ This MVP uses one admin password and a signed HttpOnly/Secure/SameSite=Strict co
 
 ## Research safety
 
-Use public and permitted sources. Do not bypass logins, scrape restricted services, fabricate facts, or send outreach automatically. Confirm procurement awards from buyer-side evidence whenever possible.
+Use public and permitted sources. Do not bypass logins, scrape restricted services, fabricate facts, or contact companies. This system has no email, mailbox or outreach capability by design. Confirm procurement awards from buyer-side evidence whenever possible.
 
 ## Incident response
 

@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
-  <title>Hermes RFP Agent</title>
+  <title>Agency Lead Research</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/leads.css">
 </head>
 <body>
   <div id="login-screen" class="login-screen hidden">
@@ -13,7 +14,7 @@
       <div class="brand-mark">H</div>
       <p class="eyebrow">PRIVATE RESEARCH WORKSPACE</p>
       <h1>Welcome back</h1>
-      <p class="muted">Sign in to your Hermes RFP Agent dashboard.</p>
+      <p class="muted">Sign in to your Agency Lead Research dashboard.</p>
       <label for="password">Dashboard password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="512" placeholder="Enter your password">
       <button class="primary-button full-width" type="submit">Sign in <span aria-hidden="true">→</span></button>
@@ -26,14 +27,18 @@
     <aside class="sidebar">
       <div class="sidebar-brand">
         <div class="brand-mark small">H</div>
-        <div><strong>Hermes</strong><span>RFP Research Agent</span></div>
+        <div><strong>Hermes</strong><span>Agency Lead Research</span></div>
       </div>
       <button id="new-chat" class="new-chat-button"><span>＋</span> New research</button>
       <div class="sidebar-label">WORKSPACE</div>
       <nav class="side-nav">
-        <button class="nav-item active" data-view="chat"><span>◫</span> Chat</button>
+        <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
+        <button class="nav-item" data-view="agencies"><span>☰</span> Agency leads</button>
+        <button class="nav-item" data-view="runs"><span>↻</span> Research runs</button>
+        <button class="nav-item" data-view="suppression"><span>⊘</span> Suppression list</button>
+        <button class="nav-item" data-view="chat"><span>◫</span> Chat</button>
         <button class="nav-item" data-view="tasks"><span>▤</span> Task history</button>
-        <button class="nav-item" data-view="research"><span>◎</span> Research records</button>
+        <button class="nav-item" data-view="research"><span>◎</span> RFP records (legacy)</button>
       </nav>
       <div class="sidebar-label conversation-label">RECENT CONVERSATIONS</div>
       <div id="conversation-list" class="conversation-list"></div>
@@ -52,7 +57,54 @@
         </div>
       </header>
 
-      <section id="chat-view" class="view chat-view">
+      <section id="dashboard-view" class="view data-view">
+        <div class="section-heading wide"><div><p class="eyebrow">OVERVIEW</p><h1>Agency lead research</h1><p class="muted">Evidence-backed agencies that could collaborate with an independent WordPress &amp; Elementor developer. Research only — no outreach.</p></div>
+          <button id="run-now" class="primary-button">Run research now</button></div>
+        <div id="stats-grid" class="stats-grid" aria-live="polite"></div>
+        <div id="last-run" class="panel"></div>
+      </section>
+
+      <section id="agencies-view" class="view data-view hidden">
+        <div class="section-heading wide"><div><p class="eyebrow">LEAD DATABASE</p><h1>Agency leads</h1><p class="muted">Sort, search and filter; open a row for evidence, sources and verification history.</p></div>
+          <button id="export-csv" class="secondary-button">Export CSV</button></div>
+        <form id="filters" class="filters" autocomplete="off">
+          <label class="f-wide">Search<input name="q" type="search" placeholder="Company, domain, contact, email"></label>
+          <label>Country<input name="country" placeholder="United States"></label>
+          <label>State / city<input name="location" placeholder="TX or Austin"></label>
+          <label>Agency size<select name="size"><option value="">Any</option><option>Solo</option><option>2-10</option><option>11-50</option><option>51-200</option><option>201-500</option><option>500+</option></select></label>
+          <label>WordPress<select name="wordpress"><option value="">Any</option><option>Verified</option><option>Mentioned</option><option>Not Found</option></select></label>
+          <label>Elementor<select name="elementor"><option value="">Any</option><option>Verified</option><option>Mentioned</option><option>Not Found</option></select></label>
+          <label>WooCommerce<select name="woocommerce"><option value="">Any</option><option>Verified</option><option>Mentioned</option><option>Not Found</option></select></label>
+          <label>RFP status<select name="rfp"><option value="">Any</option><option>Confirmed Winner</option><option>Confirmed Contract Award</option><option>Shortlisted</option><option>Submitted/Bid Participated</option><option>Listed Vendor</option><option>Unverified</option><option>No RFP Evidence</option></select></label>
+          <label>Collaboration<select name="collaboration"><option value="">Any</option><option>Confirmed External Collaboration</option><option>Public Contractor Opportunity</option><option>Staff Augmentation Signal</option><option>Potential Capacity Need</option><option>No Public Evidence</option></select></label>
+          <label>Email verification<select name="email"><option value="">Any</option><option>Officially Published</option><option>Syntax Valid</option><option>Domain/MX Verified</option><option>Provider Verified</option><option>Catch-all</option><option>Risky</option><option>Invalid</option><option>Not Verified</option><option>No Email</option></select></label>
+          <label>Partnership fit<select name="fit"><option value="">Any</option><option>High Fit</option><option>Medium Fit</option><option>Low Fit</option></select></label>
+          <label>Research status<select name="status"><option value="">Any</option><option>Needs Review</option><option>Verified</option></select></label>
+          <label>Researched from<input name="from" type="date"></label>
+          <label>Researched to<input name="to" type="date"></label>
+          <div class="f-actions"><button type="submit" class="primary-button">Apply</button><button type="reset" id="reset-filters" class="secondary-button">Reset</button></div>
+        </form>
+        <div class="table-wrap"><table id="agency-table" class="lead-table"></table></div>
+        <div id="pager" class="pager"></div>
+      </section>
+
+      <section id="runs-view" class="view data-view hidden">
+        <div class="section-heading wide"><div><p class="eyebrow">EXECUTION LOG</p><h1>Research runs</h1><p class="muted">Every scheduled and manual run, with its report. Only one run can be active at a time.</p></div><button id="refresh-runs" class="secondary-button">Refresh</button></div>
+        <div id="runs-list" class="data-list wide"></div>
+        <div id="run-detail" class="panel hidden"></div>
+      </section>
+
+      <section id="suppression-view" class="view data-view hidden">
+        <div class="section-heading wide"><div><p class="eyebrow">DUPLICATE CONTROL</p><h1>Suppression list</h1><p class="muted">Agencies, domains, emails or LinkedIn URLs that must never be re-added as new leads. The seeded list is permanent.</p></div></div>
+        <form id="suppress-form" class="panel">
+          <label for="suppress-text">Add or import (one per line: company name, domain, email or LinkedIn URL)</label>
+          <textarea id="suppress-text" rows="4" maxlength="20000" placeholder="Example Studio&#10;example.com&#10;someone@example.com"></textarea>
+          <button class="primary-button" type="submit">Add to suppression list</button>
+        </form>
+        <div id="suppression-list" class="data-list wide"></div>
+      </section>
+
+      <section id="chat-view" class="view chat-view hidden">
         <div id="messages" class="messages"></div>
         <template id="welcome-template">
           <div id="welcome-state" class="welcome-state">
@@ -80,9 +132,14 @@
       <section id="tasks-view" class="view data-view hidden"><div class="section-heading"><div><p class="eyebrow">EXECUTION</p><h1>Task history</h1><p class="muted">Research requests waiting for or returned by Hermes.</p></div><button id="refresh-tasks" class="secondary-button">Refresh</button></div><div id="tasks-table" class="data-list"></div></section>
       <section id="research-view" class="view data-view hidden"><div class="section-heading"><div><p class="eyebrow">EVIDENCE REGISTER</p><h1>Research records</h1><p class="muted">Structured records already saved in your D1 database.</p></div><button id="refresh-research" class="secondary-button">Refresh</button></div><div id="research-table" class="data-list"></div></section>
 
+      <aside id="agency-drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+        <div class="drawer-head"><h2 id="drawer-title">Lead details</h2><button id="drawer-close" class="secondary-button" aria-label="Close details">Close</button></div>
+        <div id="drawer-body" class="drawer-body"></div>
+      </aside>
       <div id="toast" class="toast" role="status"></div>
     </main>
   </div>
   <script src="/app.js" defer></script>
+  <script src="/leads.js" defer></script>
 </body>
 </html>

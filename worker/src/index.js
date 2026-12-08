@@ -1,3 +1,6 @@
+import { dispatchWorkflow } from "./lib/github.js";
+import { handleLeadsApi, handleLeadsInternal } from "./routes/leads.js";
+
 const COOKIE_NAME = "__Host-hermes_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const MAX_MESSAGE_CHARS = 8000;
@@ -110,31 +113,6 @@ async function readJson(request) {
 
 function validId(value) {
   return typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
-}
-
-async function dispatchWorkflow(env) {
-  if (!env.GH_ACTIONS_TOKEN || !env.GH_OWNER || !env.GH_REPO || !env.GH_WORKFLOW_FILE) {
-    return { dispatched: false, reason: "scheduled-runner" };
-  }
-  const ref = env.GH_REF || "main";
-  const url = `https://api.github.com/repos/${encodeURIComponent(env.GH_OWNER)}/${encodeURIComponent(env.GH_REPO)}/actions/workflows/${encodeURIComponent(env.GH_WORKFLOW_FILE)}/dispatches`;
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "accept": "application/vnd.github+json",
-        "authorization": `Bearer ${env.GH_ACTIONS_TOKEN}`,
-        "x-github-api-version": "2022-11-28",
-        "user-agent": "hermes-rfp-control",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ ref }),
-    });
-    if (response.status === 204) return { dispatched: true };
-    return { dispatched: false, reason: `GitHub API returned ${response.status}` };
-  } catch (error) {
-    return { dispatched: false, reason: "GitHub dispatch request failed" };
-  }
 }
 
 async function authenticate(request, env) {
@@ -334,6 +312,9 @@ async function handleApi(request, env) {
 
   if (path === "/api/me" && method === "GET") return json({ ok: true, user: "owner" });
 
+  const leadsResponse = await handleLeadsApi(request, env, url);
+  if (leadsResponse) return leadsResponse;
+
   if (path === "/api/overview" && method === "GET") {
     const state = await env.DB.prepare("SELECT enabled, updated_at, last_summary FROM agent_state WHERE id = 1").first();
     const taskCounts = await env.DB.prepare("SELECT status, COUNT(*) AS count FROM tasks GROUP BY status").all();
@@ -404,7 +385,10 @@ async function handleInternal(request, env) {
   if (!expected || !constantTimeEqual(supplied, `Bearer ${expected}`)) {
     return json({ error: "Unauthorized" }, 401);
   }
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const leadsResponse = await handleLeadsInternal(request, env, url);
+  if (leadsResponse) return leadsResponse;
   if (path === "/internal/claim" && request.method === "POST") return internalClaim(request, env);
   if (path === "/internal/complete" && request.method === "POST") return internalComplete(request, env);
   return json({ error: "Internal route not found" }, 404);
@@ -414,7 +398,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
-      if (url.pathname === "/health") return json({ ok: true, service: "hermes-rfp-control", version: "2.0.0" });
+      if (url.pathname === "/health") return json({ ok: true, service: "hermes-rfp-control", version: "3.0.0" });
       if (url.pathname.startsWith("/api/")) return await handleApi(request, env);
       if (url.pathname.startsWith("/internal/")) return await handleInternal(request, env);
       return await env.ASSETS.fetch(request);

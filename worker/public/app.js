@@ -35,17 +35,27 @@ function showApp() {
   $("#app").classList.remove("hidden");
 }
 
+const VIEWS = ["dashboard", "agencies", "runs", "suppression", "chat", "tasks", "research"];
+const VIEW_TITLES = {
+  dashboard: ["Dashboard", "Agency lead research overview"],
+  agencies: ["Agency leads", "Evidence-backed lead database"],
+  runs: ["Research runs", "Execution log and daily reports"],
+  suppression: ["Suppression list", "Never re-add these leads"],
+  chat: ["Research chat", "Ask the agent to investigate something specific"],
+  tasks: ["Task history", "Queue and execution status"],
+  research: ["RFP records (legacy)", "Records saved by the earlier RFP workflow"],
+};
+window.viewLoaders = window.viewLoaders || {};
+
 function setView(view) {
   state.view = view;
-  $("#chat-view").classList.toggle("hidden", view !== "chat");
-  $("#tasks-view").classList.toggle("hidden", view !== "tasks");
-  $("#research-view").classList.toggle("hidden", view !== "research");
+  VIEWS.forEach((name) => { const node = document.getElementById(`${name}-view`); if (node) node.classList.toggle("hidden", name !== view); });
   document.querySelectorAll(".nav-item").forEach((button) => button.classList.toggle("active", button.dataset.view === view));
-  const titles = { chat: ["Research chat", "Your private RFP research workspace"], tasks: ["Task history", "Queue and execution status"], research: ["Research records", "Saved evidence register"] };
-  $("#view-title").textContent = titles[view][0];
-  $("#view-subtitle").textContent = titles[view][1];
+  $("#view-title").textContent = VIEW_TITLES[view][0];
+  $("#view-subtitle").textContent = VIEW_TITLES[view][1];
   if (view === "tasks") loadTasks();
   if (view === "research") loadResearch();
+  if (window.viewLoaders[view]) window.viewLoaders[view]();
 }
 
 function renderAgentStatus(enabled) {
@@ -210,6 +220,7 @@ async function initialise() {
     const conversations = await api("/api/conversations");
     if (conversations.conversations?.length) await openConversation(conversations.conversations[0].id);
     else showWelcome();
+    setView("dashboard");
     if (state.polling) clearInterval(state.polling);
     state.polling = setInterval(async () => {
       try { await loadOverview(); if (state.view === "chat" && state.conversationId) await loadMessages(); if (state.view === "tasks") await loadTasks(); } catch { /* login handler handles session expiry */ }

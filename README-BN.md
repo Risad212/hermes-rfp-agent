@@ -130,3 +130,12 @@ https://hermes-rfp-control.mdresad704.workers.dev/
 - Guaranteed always-on execution
 
 প্রথমে ছোট একটি research task দিয়ে test করবে।
+
+
+---
+
+## আপডেট (v3) — Agency Lead Research
+
+এখন প্রজেক্টে Agency Lead Dashboard, daily research run, duplicate/suppression list, scoring ও CSV export যোগ হয়েছে। এটি **শুধু research** — email draft/send, mailbox connect বা outreach নেই।
+
+নতুন ধাপ: `npx wrangler d1 migrations apply DB --remote` (migration `0002` আগের data মুছে না), তারপর Worker deploy করো। বিস্তারিত ইংরেজিতে `README.md`-তে আছে। প্রতিদিন automatic run চালাতে Dashboard-এ **Agent ON** করো; হাতে চালাতে **Run research now** চাপো।
