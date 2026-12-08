@@ -19,8 +19,10 @@ jobs:
     env:
       WORKER_URL: ${{ secrets.WORKER_URL }}
       WORKER_INTERNAL_TOKEN: ${{ secrets.WORKER_INTERNAL_TOKEN }}
-      HERMES_PROVIDER: ${{ vars.HERMES_PROVIDER }}
-      HERMES_MODEL: ${{ vars.HERMES_MODEL }}
+      # Repository Actions Variables override these defaults
+      # (Settings -> Secrets and variables -> Actions -> Variables).
+      HERMES_PROVIDER: ${{ vars.HERMES_PROVIDER || secrets.HERMES_PROVIDER || 'openrouter' }}
+      HERMES_MODEL: ${{ vars.HERMES_MODEL || secrets.HERMES_MODEL || 'deepseek/deepseek-v4.1-flash' }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -107,6 +109,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
+          set +e
           hermes chat \
             --provider "$HERMES_PROVIDER" \
             --model "$HERMES_MODEL" \
@@ -115,6 +118,16 @@ jobs:
             --oneshot \
             --quiet \
             > "$RUNNER_TEMP/hermes-result.txt" 2> "$RUNNER_TEMP/hermes-stderr.txt"
+          rc=$?
+          set -e
+          if [[ $rc -ne 0 ]]; then
+            echo "::error::Hermes exited with code $rc"
+            echo "--- Hermes stderr (tail) ---"
+            tail -n 40 "$RUNNER_TEMP/hermes-stderr.txt" || true
+            echo "--- Hermes stdout (tail) ---"
+            tail -n 40 "$RUNNER_TEMP/hermes-result.txt" || true
+            exit "$rc"
+          fi
           test -s "$RUNNER_TEMP/hermes-result.txt"
 
       - name: Return result to dashboard
@@ -139,6 +152,8 @@ jobs:
           except FileNotFoundError:
               error = 'Hermes process did not produce an output file.'
           failed = outcome != 'success' or not result
+          if failed and result:
+              error = (error + '\n--- Hermes stdout tail ---\n' + result[-1200:]).strip()
           payload = {
               'task_id': os.environ['TASK_ID'],
               'status': 'failed' if failed else 'completed',
@@ -153,3 +168,14 @@ jobs:
             -H "Authorization: Bearer $WORKER_INTERNAL_TOKEN" \
             -H "Content-Type: application/json" \
             --data-binary "@$RUNNER_TEMP/complete.json"
+
+      - name: Upload Hermes diagnostics
+        if: always() && steps.claim.outputs.has_task == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-task-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/hermes-result.txt
+            ${{ runner.temp }}/hermes-stderr.txt
+          if-no-files-found: ignore
+          retention-days: 14

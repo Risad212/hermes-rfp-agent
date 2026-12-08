@@ -48,6 +48,58 @@ def set_output(key, value):
     print(f"{key}={value}")
 
 
+def read_text(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+
+def last_result_event(text):
+    """Return the terminal `result` record from `--format stream-json` output, if present."""
+    events = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict) and event.get("type"):
+            events.append(event)
+    for event in reversed(events):
+        if event.get("type") == "result":
+            return event
+    return None
+
+
+def failure_detail(outcome, output, stderr):
+    """Explain a failed Hermes step from the result envelope, stdout, or stderr (in that order)."""
+    event = last_result_event(output)
+    headline = {"failure": "Hermes step failed.", "skipped": "Hermes step was skipped."}.get(
+        outcome, f"Hermes step outcome: {outcome}.")
+    parts = [headline]
+    if event:
+        code = event.get("exit_code")
+        error = str(event.get("error") or "").strip()
+        text = str(event.get("text") or "").strip()
+        if code is not None:
+            parts.append(f"exit_code={code}")
+        if error:
+            parts.append(f"error: {error[-1200:]}")
+        elif text:
+            parts.append(f"last message: {text[-1200:]}")
+        else:
+            parts.append("The turn produced no text.")
+    elif output.strip():
+        parts.append(f"stdout tail: {output.strip()[-1200:]}")
+    if stderr.strip():
+        parts.append(f"stderr tail: {stderr.strip()[-800:]}")
+    return "\n".join(parts)
+
+
 def extract_json(text):
     """Pull the agent's JSON object out of free text. Prefers the last fenced block; falls back to outermost braces."""
     if not text or not text.strip():
@@ -99,18 +151,21 @@ def cmd_prompt(_args):
 
 def cmd_submit(args):
     run_id = json.load(open(RUN_JSON, encoding="utf-8"))["run"]["id"]
-    stderr = ""
-    try:
-        stderr = open(STDERR, encoding="utf-8").read()[-1500:]
-    except FileNotFoundError:
-        pass
+    output = read_text(RESULT)
+    stderr = read_text(STDERR)[-1500:]
     try:
         if args.outcome != "success":
-            raise RuntimeError("Hermes step failed. " + stderr)
-        payload = extract_json(open(RESULT, encoding="utf-8").read())
+            raise RuntimeError(failure_detail(args.outcome, output, stderr))
+        event = last_result_event(output)
+        if event and event.get("exit_code"):
+            raise RuntimeError(failure_detail(args.outcome, output, stderr))
+        payload = extract_json((event or {}).get("text") or output)
         ingest = api(f"/internal/runs/{run_id}/ingest", {"agencies": payload.get("agencies", [])})
         print(f"Ingest: saved={len(ingest['saved'])} duplicates={ingest['duplicates']} suppressed={ingest['suppressed']} "
               f"rejected={ingest['rejected']} disqualified={ingest['disqualified']} capped={ingest['capped']}")
+        if event:
+            tokens = event.get("tokens") or {}
+            print(f"Hermes: exit=0 tokens={tokens.get('total', 0)} duration_ms={event.get('duration_ms', 0)}")
         api(f"/internal/runs/{run_id}/finish", {
             "status": "completed",
             "limitations": payload.get("limitations", []),
