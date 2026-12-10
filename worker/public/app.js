@@ -93,9 +93,69 @@ function appendMessage(message) {
 }
 
 function showWelcome() {
-  const template = $("#welcome-template");
   const container = $("#messages");
-  container.replaceChildren(template.content.firstElementChild.cloneNode(true));
+  if (!container) return;
+
+  // Build the welcome screen directly so the app does not depend on an HTML <template>
+  // being present in a cached or older index.html response.
+  const welcome = document.createElement("div");
+  welcome.id = "welcome-state";
+  welcome.className = "welcome-state";
+
+  const icon = document.createElement("div");
+  icon.className = "welcome-icon";
+  icon.textContent = "H";
+
+  const heading = document.createElement("h1");
+  heading.textContent = "What would you like to research?";
+
+  const copy = document.createElement("p");
+  copy.className = "welcome-copy";
+  copy.textContent = "I find RFP-winning agencies, check their WordPress work, and save verified leads with source links.";
+
+  const suggestions = document.createElement("div");
+  suggestions.className = "suggestion-grid";
+  const prompts = [
+    {
+      title: "Find new agency leads",
+      description: "Find RFP-winning agencies and verify them.",
+      prompt: "Find 5 new US agencies that have won website development RFPs. Verify each winner using official buyer-side evidence and save qualified leads.",
+      symbol: "↗",
+    },
+    {
+      title: "Find WordPress agencies",
+      description: "Check WordPress, Elementor and portfolio evidence.",
+      prompt: "Find WordPress and Elementor agencies in the United States with strong public project evidence and potential external development collaboration signals.",
+      symbol: "⌕",
+    },
+    {
+      title: "Research recent RFPs",
+      description: "Look for recent website project awards.",
+      prompt: "Research recent public website development RFP awards and identify the agencies that won. Include official evidence links and award dates.",
+      symbol: "▤",
+    },
+  ];
+
+  for (const item of prompts) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "suggestion";
+    button.dataset.prompt = item.prompt;
+
+    const title = document.createElement("strong");
+    title.textContent = item.title;
+    const description = document.createElement("small");
+    description.textContent = item.description;
+    const symbol = document.createElement("span");
+    symbol.setAttribute("aria-hidden", "true");
+    symbol.textContent = item.symbol;
+
+    button.append(title, description, symbol);
+    suggestions.append(button);
+  }
+
+  welcome.append(icon, heading, copy, suggestions);
+  container.replaceChildren(welcome);
   bindSuggestions();
 }
 
