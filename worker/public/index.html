@@ -10,21 +10,7 @@
   <link rel="stylesheet" href="/simple-ui.css">
 </head>
 <body>
-  <div id="login-screen" class="login-screen hidden">
-    <form id="login-form" class="login-card">
-      <div class="brand-mark">H</div>
-      <p class="eyebrow">PRIVATE RESEARCH WORKSPACE</p>
-      <h1>Welcome back</h1>
-      <p class="muted">Sign in to your Agency Lead Research dashboard.</p>
-      <label for="password">Dashboard password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="512" placeholder="Enter your password">
-      <button class="primary-button full-width" type="submit">Sign in <span aria-hidden="true">→</span></button>
-      <p id="login-error" class="form-error" role="alert"></p>
-      <p class="login-footnote">Access is restricted to the workspace owner.</p>
-    </form>
-  </div>
-
-  <div id="app" class="app-shell hidden">
+  <div id="app" class="app-shell">
     <aside class="sidebar" aria-label="Main navigation">
       <div class="sidebar-brand">
         <div class="brand-mark small">H</div>
@@ -55,8 +41,8 @@
       </details>
 
       <div class="sidebar-bottom">
-        <div class="owner-card"><div class="owner-avatar">R</div><div><strong>Private workspace</strong><span>Only you can access this space</span></div></div>
-        <button id="logout-button" class="logout-button" type="button">Sign out</button>
+        <div class="owner-card"><div class="owner-avatar">R</div><div><strong>Research workspace</strong><span>Dashboard access is open</span></div></div>
+        
       </div>
     </aside>
 

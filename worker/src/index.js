@@ -1,8 +1,6 @@
 import { dispatchWorkflow } from "./lib/github.js";
 import { handleLeadsApi, handleLeadsInternal } from "./routes/leads.js";
 
-const COOKIE_NAME = "__Host-hermes_session";
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const MAX_MESSAGE_CHARS = 8000;
 const MAX_RESULT_CHARS = 30000;
 
@@ -21,21 +19,6 @@ function text(value, status = 200, headers = {}) {
   return new Response(value, { status, headers });
 }
 
-function base64UrlEncode(bytes) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function base64UrlDecode(value) {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
 function constantTimeEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
   const max = Math.max(a.length, b.length);
@@ -47,64 +30,6 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
-async function importHmacKey(secret) {
-  if (!secret || secret.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters");
-  return crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"],
-  );
-}
-
-async function createSession(secret) {
-  const now = Math.floor(Date.now() / 1000);
-  const payload = base64UrlEncode(new TextEncoder().encode(JSON.stringify({
-    sub: "owner",
-    iat: now,
-    exp: now + SESSION_TTL_SECONDS,
-  })));
-  const key = await importHmacKey(secret);
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
-  return `${payload}.${base64UrlEncode(new Uint8Array(signature))}`;
-}
-
-async function verifySession(token, secret) {
-  if (!token || !secret) return false;
-  const parts = token.split(".");
-  if (parts.length !== 2) return false;
-  try {
-    const key = await importHmacKey(secret);
-    const valid = await crypto.subtle.verify(
-      "HMAC",
-      key,
-      base64UrlDecode(parts[1]),
-      new TextEncoder().encode(parts[0]),
-    );
-    if (!valid) return false;
-    const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[0])));
-    const now = Math.floor(Date.now() / 1000);
-    return payload.sub === "owner" && Number.isFinite(payload.exp) && payload.exp > now;
-  } catch {
-    return false;
-  }
-}
-
-function getCookie(request, name) {
-  const header = request.headers.get("cookie") || "";
-  for (const part of header.split(";")) {
-    const index = part.indexOf("=");
-    if (index < 0) continue;
-    if (part.slice(0, index).trim() === name) return part.slice(index + 1).trim();
-  }
-  return null;
-}
-
-function sessionCookie(value, maxAge = SESSION_TTL_SECONDS) {
-  return `${COOKIE_NAME}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
-}
-
 async function readJson(request) {
   const length = Number(request.headers.get("content-length") || 0);
   if (length > 40000) throw new Error("Request body is too large");
@@ -113,56 +38,6 @@ async function readJson(request) {
 
 function validId(value) {
   return typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
-}
-
-async function authenticate(request, env) {
-  const token = getCookie(request, COOKIE_NAME);
-  return verifySession(token, env.SESSION_SECRET);
-}
-
-async function recordLoginAttempt(db, ip) {
-  await db.prepare(`
-    INSERT INTO auth_attempts (ip, attempts, window_started_at)
-    VALUES (?, 1, CURRENT_TIMESTAMP)
-    ON CONFLICT(ip) DO UPDATE SET
-      attempts = CASE
-        WHEN (strftime('%s','now') - strftime('%s', window_started_at)) > 900 THEN 1
-        ELSE attempts + 1
-      END,
-      window_started_at = CASE
-        WHEN (strftime('%s','now') - strftime('%s', window_started_at)) > 900 THEN CURRENT_TIMESTAMP
-        ELSE window_started_at
-      END
-  `).bind(ip).run();
-}
-
-async function login(request, env) {
-  if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
-    return json({ error: "Dashboard authentication is not configured. Add ADMIN_PASSWORD and SESSION_SECRET in Cloudflare Worker Secrets." }, 503);
-  }
-  let body;
-  try { body = await readJson(request); } catch { return json({ error: "Invalid request body" }, 400); }
-  const password = typeof body.password === "string" ? body.password : "";
-  if (password.length < 1 || password.length > 512) return json({ error: "Enter your dashboard password." }, 400);
-
-  const ip = (request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 64);
-  const attempt = await env.DB.prepare(`
-    SELECT attempts,
-      (strftime('%s','now') - strftime('%s', window_started_at)) AS age_seconds
-    FROM auth_attempts WHERE ip = ?
-  `).bind(ip).first();
-  if (attempt && Number(attempt.age_seconds) <= 900 && Number(attempt.attempts) >= 8) {
-    return json({ error: "Too many attempts. Wait 15 minutes and try again." }, 429);
-  }
-
-  if (!constantTimeEqual(password, env.ADMIN_PASSWORD)) {
-    await recordLoginAttempt(env.DB, ip);
-    return json({ error: "Incorrect password." }, 401);
-  }
-
-  await env.DB.prepare("DELETE FROM auth_attempts WHERE ip = ?").bind(ip).run();
-  const token = await createSession(env.SESSION_SECRET);
-  return json({ ok: true }, 200, { "set-cookie": sessionCookie(token) });
 }
 
 async function createConversation(db, title) {
@@ -298,17 +173,12 @@ async function internalComplete(request, env) {
   return json({ ok: true });
 }
 
+// TEMPORARY PASSWORDLESS MODE: all /api/* dashboard routes are public.
+// Keep /internal/* protected by INTERNAL_TOKEN; restore authentication before sharing publicly.
 async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
-
-  if (path === "/api/login" && method === "POST") return login(request, env);
-  if (path === "/api/logout" && method === "POST") {
-    return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
-  }
-
-  if (!await authenticate(request, env)) return json({ error: "Authentication required" }, 401);
 
   if (path === "/api/me" && method === "GET") return json({ ok: true, user: "owner" });
 

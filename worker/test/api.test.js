@@ -6,7 +6,7 @@ import { agencyPayload, dohFetch } from "./helpers/fixtures.js";
 
 function setup() {
   const db = createD1();
-  const env = { DB: db, ADMIN_PASSWORD: "correct horse battery", SESSION_SECRET: "s".repeat(40), INTERNAL_TOKEN: "i".repeat(40), TARGET_COUNTRIES: "United States" };
+  const env = { DB: db, INTERNAL_TOKEN: "i".repeat(40), TARGET_COUNTRIES: "United States" };
   const origFetch = globalThis.fetch;
   globalThis.fetch = dohFetch({}); // DNS-over-HTTPS only; no GitHub token configured so nothing else is called
   const call = async (path, { method = "GET", body, cookie, token } = {}) => {
@@ -15,14 +15,16 @@ function setup() {
     if (token) headers.authorization = `Bearer ${token}`;
     return worker.fetch(new Request(`https://x.test${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined }), env);
   };
-  const login = async () => (await call("/api/login", { method: "POST", body: { password: env.ADMIN_PASSWORD } })).headers.get("set-cookie").split(";")[0];
-  return { db, env, call, login, restore: () => { globalThis.fetch = origFetch; } };
+  return { db, env, call, restore: () => { globalThis.fetch = origFetch; } };
 }
 
-test("lead routes require a session; internal run routes require the runner token", async () => {
+test("dashboard APIs work without a password; internal runner routes still require the runner token", async () => {
   const t = setup();
   try {
-    for (const p of ["/api/dashboard", "/api/agencies", "/api/runs", "/api/suppressions", "/api/export/agencies.csv"]) assert.equal((await t.call(p)).status, 401, p);
+    assert.equal((await t.call("/api/me")).status, 200);
+    for (const p of ["/api/dashboard", "/api/agencies", "/api/runs", "/api/suppressions", "/api/export/agencies.csv", "/api/overview", "/api/conversations"]) {
+      assert.notEqual((await t.call(p)).status, 401, p);
+    }
     assert.equal((await t.call("/internal/runs/claim", { method: "POST", body: {} })).status, 401);
     assert.equal((await t.call("/internal/runs/claim", { method: "POST", body: {}, token: "wrong" })).status, 401);
   } finally { t.restore(); }
@@ -31,7 +33,7 @@ test("lead routes require a session; internal run routes require the runner toke
 test("full lifecycle: Run Now -> runner claim -> ingest -> finish -> dashboard/list/detail/CSV/report", async () => {
   const t = setup();
   try {
-    const cookie = await t.login();
+    const cookie = undefined;
     const now = await t.call("/api/runs", { method: "POST", cookie });
     assert.equal(now.status, 202);
     const { runId } = await now.json();
@@ -78,7 +80,7 @@ test("full lifecycle: Run Now -> runner claim -> ingest -> finish -> dashboard/l
 test("rejecting an agency suppresses it permanently; seed suppressions cannot be deleted; imports accepted", async () => {
   const t = setup();
   try {
-    const cookie = await t.login();
+    const cookie = undefined;
     const { runId } = await (await t.call("/api/runs", { method: "POST", cookie })).json();
     await t.call("/internal/runs/claim", { method: "POST", token: t.env.INTERNAL_TOKEN, body: {} });
     await t.call(`/internal/runs/${runId}/ingest`, { method: "POST", token: t.env.INTERNAL_TOKEN, body: { agencies: [agencyPayload()] } });
@@ -104,7 +106,7 @@ test("rejecting an agency suppresses it permanently; seed suppressions cannot be
 test("existing chat routes still work and no email/outreach routes exist", async () => {
   const t = setup();
   try {
-    const cookie = await t.login();
+    const cookie = undefined;
     assert.equal((await t.call("/api/overview", { cookie })).status, 200);
     const chat = await t.call("/api/chat", { method: "POST", cookie, body: { message: "hello" } });
     assert.equal(chat.status, 202);

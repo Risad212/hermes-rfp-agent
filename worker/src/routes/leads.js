@@ -1,4 +1,4 @@
-// Lead-research API. `handleLeadsApi` requires an authenticated browser session (checked by the caller).
+// Lead-research API. Dashboard endpoints are temporarily public (passwordless mode).
 // `handleLeadsInternal` requires the runner bearer token (checked by the caller).
 import { RESEARCH_STATUSES, MAX_NEW_PER_RUN } from "../lib/constants.js";
 import { audit } from "../lib/audit.js";

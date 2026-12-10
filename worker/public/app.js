@@ -8,10 +8,6 @@ async function api(path, options = {}) {
     ...options,
   });
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401 && path !== "/api/login") {
-    showLogin();
-    throw new Error("Your session expired. Please sign in again.");
-  }
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
@@ -24,16 +20,6 @@ function toast(message) {
   state.toastTimer = setTimeout(() => node.classList.remove("show"), 3200);
 }
 
-function showLogin() {
-  $("#app").classList.add("hidden");
-  $("#login-screen").classList.remove("hidden");
-  if (state.polling) clearInterval(state.polling);
-}
-
-function showApp() {
-  $("#login-screen").classList.add("hidden");
-  $("#app").classList.remove("hidden");
-}
 
 const VIEWS = ["dashboard", "agencies", "runs", "suppression", "chat", "tasks", "research"];
 const VIEW_TITLES = {
@@ -214,8 +200,6 @@ function bindSuggestions() {
 
 async function initialise() {
   try {
-    await api("/api/me");
-    showApp();
     await Promise.all([loadOverview(), loadConversations()]);
     const conversations = await api("/api/conversations");
     if (conversations.conversations?.length) await openConversation(conversations.conversations[0].id);
@@ -223,23 +207,13 @@ async function initialise() {
     setView("chat");
     if (state.polling) clearInterval(state.polling);
     state.polling = setInterval(async () => {
-      try { await loadOverview(); if (state.view === "chat" && state.conversationId) await loadMessages(); if (state.view === "tasks") await loadTasks(); } catch { /* login handler handles session expiry */ }
+      try { await loadOverview(); if (state.view === "chat" && state.conversationId) await loadMessages(); if (state.view === "tasks") await loadTasks(); } catch { /* Dashboard is passwordless; surface transient API errors. */ }
     }, 6000);
-  } catch { showLogin(); bindSuggestions(); }
+  } catch (error) {
+    bindSuggestions();
+    toast(error.message || "Could not load the dashboard. Refresh and try again.");
+  }
 }
-
-$("#login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  $("#login-error").textContent = "";
-  const button = event.submitter;
-  if (button) button.disabled = true;
-  try {
-    await api("/api/login", { method: "POST", body: JSON.stringify({ password: $("#password").value }) });
-    $("#password").value = "";
-    await initialise();
-  } catch (error) { $("#login-error").textContent = error.message; }
-  finally { if (button) button.disabled = false; }
-});
 
 $("#composer").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -258,9 +232,6 @@ $("#toggle-agent").addEventListener("click", async () => {
     renderAgentStatus(data.enabled);
     toast(data.enabled ? "Agent enabled." : "Agent paused.");
   } catch (error) { toast(error.message); }
-});
-$("#logout-button").addEventListener("click", async () => {
-  try { await api("/api/logout", { method: "POST", body: "{}" }); } finally { showLogin(); }
 });
 document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
 $("#refresh-tasks").addEventListener("click", loadTasks);
