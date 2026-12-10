@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Agency Lead Research</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/leads.css">
+  <link rel="stylesheet" href="/simple-ui.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark small">H</div>
+        <div><strong>Agency Research</strong><span>Hermes assistant</span></div>
+      </div>
+
+      <button id="new-chat" class="new-chat-button" type="button"><span aria-hidden="true">＋</span> New chat</button>
+
+      <nav class="primary-nav" aria-label="Main">
+        <button class="nav-item active" data-view="chat" type="button"><span aria-hidden="true">◫</span> Chat</button>
+        <button class="nav-item" data-view="agencies" type="button"><span aria-hidden="true">▦</span> My leads</button>
+      </nav>
+
+      <div class="history-section">
+        <div class="sidebar-label">RECENT CHATS</div>
+        <div id="conversation-list" class="conversation-list"></div>
+      </div>
+
+      <details id="more-tools" class="more-tools">
+        <summary><span aria-hidden="true">•••</span> More tools</summary>
+        <nav class="advanced-nav" aria-label="More tools">
+          <button class="nav-item" data-view="dashboard" type="button"><span aria-hidden="true">▧</span> Overview</button>
+          <button class="nav-item" data-view="runs" type="button"><span aria-hidden="true">↻</span> Research runs</button>
+          <button class="nav-item" data-view="tasks" type="button"><span aria-hidden="true">▤</span> Task history</button>
+          <button class="nav-item" data-view="suppression" type="button"><span aria-hidden="true">⊘</span> Excluded agencies</button>
+          <button class="nav-item" data-view="research" type="button"><span aria-hidden="true">◎</span> RFP records</button>
+        </nav>
+      </details>
+
+      <div class="sidebar-bottom">
+        <div class="owner-card"><div class="owner-avatar">R</div><div><strong>Research workspace</strong><span>Dashboard access is open</span></div></div>
+        
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="topbar-title">
+          <span class="mobile-brand">H</span>
+          <div><strong id="view-title">Research assistant</strong><span id="view-subtitle">Find and verify agency leads with one message.</span></div>
+        </div>
+        <div class="topbar-actions">
+          <div id="agent-status" class="status-pill off"><span class="status-dot"></span><span id="agent-status-text">Agent OFF</span></div>
+          <button id="toggle-agent" class="toggle-button" type="button">Turn agent ON</button>
+        </div>
+      </header>
+
+      <section id="dashboard-view" class="view data-view hidden">
+        <div class="section-heading wide"><div><p class="eyebrow">OVERVIEW</p><h1>Agency lead research</h1><p class="muted">Evidence-backed agencies that could collaborate with an independent WordPress &amp; Elementor developer. Research only — no outreach.</p></div>
+          <button id="run-now" class="primary-button">Run research now</button></div>
+        <div id="stats-grid" class="stats-grid" aria-live="polite"></div>
+        <div id="last-run" class="panel"></div>
+      </section>
+
+      <section id="agencies-view" class="view data-view hidden">
+        <div class="section-heading wide"><div><p class="eyebrow">YOUR DATABASE</p><h1>My agency leads</h1><p class="muted">Open an agency to see its evidence, sources and verification details.</p></div>
+          <button id="export-csv" class="secondary-button">Export CSV</button></div>
+        <form id="filters" class="filters" autocomplete="off">
+          <label class="f-wide">Search your leads<input name="q" type="search" placeholder="Search company, website or contact..."></label>
+          <details class="advanced-filters">
+            <summary>More filters</summary>
+            <div class="filter-grid">
+              <label>Country<input name="country" placeholder="United States"></label>
+              <label>State / city<input name="location" placeholder="TX or Austin"></label>
+              <label>Agency size<select name="size"><option value="">Any</option><option>Solo</option><option>2-10</option><option>11-50</option><option>51-200</option><option>201-500</option><option>500+</option></select></label>
+              <label>WordPress<select name="wordpress"><option value="">Any</option><option>Verified</option><option>Mentioned</option><option>Not Found</option></select></label>
+              <label>Elementor<select name="elementor"><option value="">Any</option><option>Verified</option><option>Mentioned</option><option>Not Found</option></select></label>
+              <label>WooCommerce<select name="woocommerce"><option value="">Any</option><option>Verified</option><option>Mentioned</option><option>Not Found</option></select></label>
+              <label>RFP status<select name="rfp"><option value="">Any</option><option>Confirmed Winner</option><option>Confirmed Contract Award</option><option>Shortlisted</option><option>Submitted/Bid Participated</option><option>Listed Vendor</option><option>Unverified</option><option>No RFP Evidence</option></select></label>
+              <label>Collaboration<select name="collaboration"><option value="">Any</option><option>Confirmed External Collaboration</option><option>Public Contractor Opportunity</option><option>Staff Augmentation Signal</option><option>Potential Capacity Need</option><option>No Public Evidence</option></select></label>
+              <label>Email verification<select name="email"><option value="">Any</option><option>Officially Published</option><option>Syntax Valid</option><option>Domain/MX Verified</option><option>Provider Verified</option><option>Catch-all</option><option>Risky</option><option>Invalid</option><option>Not Verified</option><option>No Email</option></select></label>
+              <label>Partnership fit<select name="fit"><option value="">Any</option><option>High Fit</option><option>Medium Fit</option><option>Low Fit</option></select></label>
+              <label>Research status<select name="status"><option value="">Any</option><option>Needs Review</option><option>Verified</option></select></label>
+              <label>Researched from<input name="from" type="date"></label>
+              <label>Researched to<input name="to" type="date"></label>
+            </div>
+          </details>
+          <div class="f-actions"><button type="submit" class="primary-button">Search</button><button type="reset" id="reset-filters" class="secondary-button">Clear</button></div>
+        </form>
+        <div class="table-wrap"><table id="agency-table" class="lead-table"></table></div>
+        <div id="pager" class="pager"></div>
+      </section>
+
+      <section id="runs-view" class="view data-view hidden">
+        <div class="section-heading wide"><div><p class="eyebrow">ACTIVITY</p><h1>Research runs</h1><p class="muted">See when Hermes worked and read each report.</p></div><button id="refresh-runs" class="secondary-button">Refresh</button></div>
+        <div id="runs-list" class="data-list wide"></div>
+        <div id="run-detail" class="panel hidden"></div>
+      </section>
+
+      <section id="suppression-view" class="view data-view hidden">
+        <div class="section-heading wide"><div><p class="eyebrow">EXCLUDED AGENCIES</p><h1>Excluded agencies</h1><p class="muted">These agencies and domains will not be added again.</p></div></div>
+        <form id="suppress-form" class="panel">
+          <label for="suppress-text">Add names, domains, emails or LinkedIn URLs (one per line)</label>
+          <textarea id="suppress-text" rows="4" maxlength="20000" placeholder="Example Studio&#10;example.com&#10;someone@example.com"></textarea>
+          <button class="primary-button" type="submit">Add exclusions</button>
+        </form>
+        <div id="suppression-list" class="data-list wide"></div>
+      </section>
+
+      <section id="chat-view" class="view chat-view">
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <template id="welcome-template">
+            <div id="welcome-state" class="welcome-state">
+              <div class="welcome-icon">H</div>
+              <h1>What would you like to research?</h1>
+              <p class="welcome-copy">I find RFP-winning agencies, check their WordPress work, and save verified leads with source links.</p>
+              <div class="suggestion-grid">
+                <button class="suggestion" data-prompt="Find 5 new US agencies that have won website development RFPs. Verify each winner using official buyer-side evidence and save qualified leads."><strong>Find new agency leads</strong><small>Find RFP-winning agencies and verify them.</small><span aria-hidden="true">↗</span></button>
+                <button class="suggestion" data-prompt="Find WordPress and Elementor agencies in the United States with strong public project evidence and potential external development collaboration signals."><strong>Find WordPress agencies</strong><small>Check WordPress, Elementor and portfolio evidence.</small><span aria-hidden="true">⌕</span></button>
+                <button class="suggestion" data-prompt="Research recent public website development RFP awards and identify the agencies that won. Include official evidence links and award dates."><strong>Research recent RFPs</strong><small>Look for recent website project awards.</small><span aria-hidden="true">▤</span></button>
+              </div>
+            </div>
+        </template>
+        <div class="composer-wrap">
+          <form id="composer" class="composer">
+            <textarea id="message-input" rows="1" maxlength="8000" placeholder="Message Hermes..." aria-label="Message Hermes"></textarea>
+            <div class="composer-footer"><span>Enter to send · Shift + Enter for a new line</span><button id="send-button" type="submit" class="send-button" aria-label="Send message">↑</button></div>
+          </form>
+          <p class="composer-note">Hermes researches public information. No messages or emails are sent to agencies.</p>
+        </div>
+      </section>
+
+      <section id="tasks-view" class="view data-view hidden"><div class="section-heading"><div><p class="eyebrow">ACTIVITY</p><h1>Task history</h1><p class="muted">Your research requests and their status.</p></div><button id="refresh-tasks" class="secondary-button">Refresh</button></div><div id="tasks-table" class="data-list"></div></section>
+      <section id="research-view" class="view data-view hidden"><div class="section-heading"><div><p class="eyebrow">SAVED RECORDS</p><h1>RFP records</h1><p class="muted">Structured RFP records saved in your database.</p></div><button id="refresh-research" class="secondary-button">Refresh</button></div><div id="research-table" class="data-list"></div></section>
+
+      <aside id="agency-drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+        <div class="drawer-head"><h2 id="drawer-title">Agency details</h2><button id="drawer-close" class="secondary-button" aria-label="Close details">Close</button></div>
+        <div id="drawer-body" class="drawer-body"></div>
+      </aside>
+      <div id="toast" class="toast" role="status"></div>
+    </main>
+  </div>
+  <script src="/app.js" defer></script>
+  <script src="/leads.js" defer></script>
+</body>
+</html>
