@@ -37,13 +37,13 @@ function showApp() {
 
 const VIEWS = ["dashboard", "agencies", "runs", "suppression", "chat", "tasks", "research"];
 const VIEW_TITLES = {
-  dashboard: ["Dashboard", "Agency lead research overview"],
-  agencies: ["Agency leads", "Evidence-backed lead database"],
-  runs: ["Research runs", "Execution log and daily reports"],
-  suppression: ["Suppression list", "Never re-add these leads"],
-  chat: ["Research chat", "Ask the agent to investigate something specific"],
-  tasks: ["Task history", "Queue and execution status"],
-  research: ["RFP records (legacy)", "Records saved by the earlier RFP workflow"],
+  dashboard: ["Overview", "Your research activity"],
+  agencies: ["My agency leads", "Your saved, evidence-backed agencies"],
+  runs: ["Research activity", "See recent agent runs and reports"],
+  suppression: ["Excluded agencies", "Agencies Hermes should skip"],
+  chat: ["Research assistant", "Find and verify agency leads with one message."],
+  tasks: ["Task history", "Your research requests and their status"],
+  research: ["RFP records", "Saved structured RFP evidence"],
 };
 window.viewLoaders = window.viewLoaders || {};
 
@@ -97,7 +97,7 @@ function appendMessage(message) {
   const meta = document.createElement("div");
   meta.className = "message-meta";
   const time = message.created_at ? new Date(`${message.created_at.replace(" ", "T")}Z`) : new Date();
-  meta.textContent = `${message.role === "assistant" ? "Hermes Agent" : "You"} · ${Number.isNaN(time.getTime()) ? "" : time.toLocaleString()}`;
+  meta.textContent = `${message.role === "assistant" ? "Hermes" : "You"} · ${Number.isNaN(time.getTime()) ? "" : time.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
   const content = document.createElement("div");
   content.className = "message-content";
   content.textContent = message.content || "";
@@ -220,7 +220,7 @@ async function initialise() {
     const conversations = await api("/api/conversations");
     if (conversations.conversations?.length) await openConversation(conversations.conversations[0].id);
     else showWelcome();
-    setView("dashboard");
+    setView("chat");
     if (state.polling) clearInterval(state.polling);
     state.polling = setInterval(async () => {
       try { await loadOverview(); if (state.view === "chat" && state.conversationId) await loadMessages(); if (state.view === "tasks") await loadTasks(); } catch { /* login handler handles session expiry */ }
